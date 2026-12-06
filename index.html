@@ -402,11 +402,37 @@ $('#searchInput').addEventListener('input', renderCatalog);
 $('#categoryFilter').addEventListener('change', renderCatalog);
 $('#statusFilter').addEventListener('change', renderCatalog);
 
+// ==========================================
+// NEW INQUIRY FORM LOGIC (SENDS EMAIL VIA API)
+// ==========================================
 $('#inquiryForm').addEventListener('submit', async e=>{
   e.preventDefault();
-  toast('Thank you! Your inquiry has been received.');
-  e.target.reset();
+  const form = e.target;
+  const btn = form.querySelector('button');
+  btn.disabled = true;
+  
+  try {
+    const res = await fetch('/api/send-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: form.name.value.trim(),
+        email: form.email.value.trim(),
+        message: form.message.value.trim()
+      })
+    });
+    
+    if (!res.ok) throw new Error('Failed to send');
+    
+    toast('Thank you! Your inquiry has been sent to the owner. ✓');
+    form.reset();
+  } catch (err) {
+    toast('Could not send message. Please try again.');
+  } finally {
+    btn.disabled = false;
+  }
 });
+// ==========================================
 
 const overlay = $('#adminOverlay');
 const panel = $('#adminPanel');
