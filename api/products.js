@@ -1,14 +1,16 @@
-import { sql } from '@vercel/postgres';
+import { neon } from '@neondatabase/serverless';
 
 export default async function handler(req, res) {
+  const sql = neon(process.env.POSTGRES_URL);
+
   if (req.method === 'GET') {
-    const { rows } = await sql`SELECT * FROM products ORDER BY created_at DESC`;
+    const rows = await sql`SELECT * FROM products ORDER BY created_at DESC`;
     return res.status(200).json(rows);
   }
   
   if (req.method === 'POST') {
     const { name, description, category, price, quantity, unit, status, image_url } = req.body;
-    const { rows } = await sql`
+    const rows = await sql`
       INSERT INTO products (name, description, category, price, quantity, unit, status, image_url)
       VALUES (${name}, ${description}, ${category}, ${price}, ${quantity}, ${unit}, ${status}, ${image_url})
       RETURNING *
@@ -18,7 +20,7 @@ export default async function handler(req, res) {
 
   if (req.method === 'PUT') {
     const { id, name, description, category, price, quantity, unit, status, image_url } = req.body;
-    const { rows } = await sql`
+    const rows = await sql`
       UPDATE products 
       SET name = ${name}, description = ${description}, category = ${category}, 
           price = ${price}, quantity = ${quantity}, unit = ${unit}, 
