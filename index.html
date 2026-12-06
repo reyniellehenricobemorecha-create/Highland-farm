@@ -244,8 +244,7 @@
         <div class="eyebrow" style="color:var(--green-500);font-weight:700;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;margin-bottom:.6rem">Our story</div>
         <h2>About Our Farm</h2>
         <div id="aboutContent">
-          <p>Szutowicz Highland Farm is a family-run agricultural farm nestled in the highlands, where cool air and rich soil help us grow vegetables with exceptional flavor. We tend our fields with care and harvest at peak freshness.</p>
-          <p>We believe good food starts with good soil. Our farming practices focus on sustainability, respect for nature, and producing honest, wholesome crops for our community.</p>
+          <p>Loading...</p>
         </div>
         <div class="about-points">
           <div><span>🌱 Fresh daily</span> Harvested at peak freshness</div>
@@ -267,10 +266,7 @@
     </div>
     <div class="contact-grid">
       <div class="contact-info" id="contactInfo">
-        <h3>Contact details</h3>
-        <div class="row"><span class="ico">📞</span> Phone coming soon</div>
-        <div class="row"><span class="ico">✉️</span> Email coming soon</div>
-        <div class="row"><span class="ico">📍</span> Location coming soon</div>
+        <!-- Dynamic contact info will load here -->
       </div>
       <form class="contact-form" id="inquiryForm">
         <h3>Send an inquiry</h3>
@@ -301,7 +297,7 @@
     <div>
       <h4>Contact</h4>
       <ul id="footerContact">
-        <li>Coming soon</li>
+        <li>Loading...</li>
       </ul>
     </div>
   </div>
@@ -315,10 +311,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-// SECURITY: Password is no longer saved here. 
-// It is stored temporarily in this variable only while the browser is open.
 let adminPassword = ""; 
-
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2400); }
@@ -327,7 +320,41 @@ function statusLabel(s){ return s||'Available'; }
 const CATEGORIES = ['Vegetables','Herbs','Root Crops','Leafy Greens','Fruits','Other'];
 
 let products = [];
+let settings = {};
 let isAdmin = false;
+
+async function loadSettings() {
+  try {
+    const res = await fetch('/api/settings');
+    settings = await res.json();
+    
+    // Update About Text
+    if (settings.about_text) {
+      $('#aboutContent').innerHTML = settings.about_text.split('\n\n').map(p => `<p>${esc(p)}</p>`).join('');
+    } else {
+      $('#aboutContent').innerHTML = `<p>Szutowicz Highland Farm is a family-run agricultural farm nestled in the highlands...</p>`;
+    }
+
+    // Update Contact Info
+    const c = settings;
+    const rows = [];
+    if (c.contact_phone) rows.push(`<div class="row"><span class="ico">📞</span><a href="tel:${esc(c.contact_phone)}">${esc(c.contact_phone)}</a></div>`);
+    if (c.contact_email) rows.push(`<div class="row"><span class="ico">✉️</span><a href="mailto:${esc(c.contact_email)}">${esc(c.contact_email)}</a></div>`);
+    if (c.contact_location) rows.push(`<div class="row"><span class="ico">📍</span>${esc(c.contact_location)}</div>`);
+    if (c.contact_facebook) rows.push(`<div class="row"><span class="ico">📘</span><a href="${esc(c.contact_facebook)}" target="_blank">Facebook Page</a></div>`);
+    if (!rows.length) rows.push(`<div class="row" style="color:var(--muted)">Contact details coming soon.</div>`);
+    $('#contactInfo').innerHTML = `<h3>Contact details</h3>${rows.join('')}`;
+
+    // Update Footer
+    const foot = [];
+    if (c.contact_phone) foot.push(`<li>📞 ${esc(c.contact_phone)}</li>`);
+    if (c.contact_email) foot.push(`<li>✉️ ${esc(c.contact_email)}</li>`);
+    if (c.contact_location) foot.push(`<li>📍 ${esc(c.contact_location)}</li>`);
+    if (c.contact_facebook) foot.push(`<li><a href="${esc(c.contact_facebook)}" target="_blank">Facebook</a></li>`);
+    $('#footerContact').innerHTML = foot.length ? foot.join('') : '<li>Coming soon</li>';
+
+  } catch (err) { console.error("Settings error:", err); }
+}
 
 async function loadProducts(){
   try {
@@ -343,10 +370,7 @@ async function saveProduct(p){
   const method = p.id ? 'PUT' : 'POST';
   const res = await fetch('/api/products', {
     method,
-    headers: {
-      'Content-Type': 'application/json',
-      'x-admin-password': adminPassword // <--- SECURE: Sends password to backend
-    },
+    headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
     body: JSON.stringify(p)
   });
   if(!res.ok) throw new Error('Failed to save product');
@@ -354,12 +378,18 @@ async function saveProduct(p){
 }
 
 async function deleteProductById(id){
-  const res = await fetch('/api/products?id='+id, { 
-    method: 'DELETE',
-    headers: { 'x-admin-password': adminPassword } // <--- SECURE: Sends password to backend
-  });
+  const res = await fetch('/api/products?id='+id, { method: 'DELETE', headers: { 'x-admin-password': adminPassword } });
   if(!res.ok) throw new Error('Failed to delete');
   await loadProducts();
+}
+
+async function saveSettings(s) {
+  const res = await fetch('/api/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+    body: JSON.stringify(s)
+  });
+  if(!res.ok) throw new Error('Failed to save settings');
 }
 
 function productCard(p){
@@ -467,18 +497,16 @@ function renderLogin(){
     $('#loginErr').textContent = '';
 
     try {
-      // SECURE: We test the password by making a fake POST request. 
-      // If the backend says "Unauthorized", we know the password is wrong.
       const res = await fetch('/api/products', {
         method: 'POST',
         headers: { 'x-admin-password': pass, 'Content-Type': 'application/json' },
-        body: JSON.stringify({}) // Empty body just to test password
+        body: JSON.stringify({}) 
       });
       
       if (res.status === 401) {
         $('#loginErr').textContent = 'Wrong password.';
       } else {
-        adminPassword = pass; // Save to memory for this session
+        adminPassword = pass; 
         isAdmin = true; 
         toast('Welcome, admin ✓'); 
         renderDashboard();
@@ -497,6 +525,7 @@ function renderDashboard(){
     <div class="admin-bar">
       <span>Signed in as <span class="who">Administrator</span></span>
       <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" id="editSettingsBtn">✏️ Edit Site Info</button>
         <button class="btn btn-primary btn-sm" id="addProductBtn">➕ Add New Product</button>
         <button class="btn btn-danger btn-sm" id="logoutBtn">Sign out</button>
       </div>
@@ -505,6 +534,7 @@ function renderDashboard(){
   $('#closeAdmin').onclick = closeAdmin;
   $('#logoutBtn').onclick = ()=>{ isAdmin=false; adminPassword=""; closeAdmin(); };
   $('#addProductBtn').onclick = ()=> renderProductForm(null);
+  $('#editSettingsBtn').onclick = ()=> renderSettingsForm();
   renderAdminProducts();
 }
 
@@ -651,7 +681,63 @@ function renderProductForm(p){
   };
 }
 
-loadProducts().catch(err=>{
+function renderSettingsForm(){
+  panel.innerHTML = `
+    <div class="panel-head"><h2>✏️ Edit Site Information</h2><button class="x-btn" id="closeAdmin">✕</button></div>
+    <form class="product-form" id="settingsForm">
+      <div class="full"><label>About Our Farm (Text)</label>
+        <textarea name="about_text" rows="5" placeholder="Tell visitors about your farm...">${esc(settings.about_text||'')}</textarea>
+      </div>
+      <div><label>Phone Number</label><input name="contact_phone" value="${esc(settings.contact_phone||'')}" placeholder="e.g. +63 912 345 6789" /></div>
+      <div><label>Public Email</label><input name="contact_email" value="${esc(settings.contact_email||'')}" placeholder="e.g. hello@farm.com" /></div>
+      <div><label>Location</label><input name="contact_location" value="${esc(settings.contact_location||'')}" placeholder="e.g. Bukidnon, Philippines" /></div>
+      <div><label>Facebook Link</label><input name="contact_facebook" value="${esc(settings.contact_facebook||'')}" placeholder="https://facebook.com/..." /></div>
+      
+      <div class="full" style="background:#f0f5e9; padding:15px; border-radius:10px; margin-top:10px; border:1px solid #cbdbb8;">
+        <label style="color:#245a2b; font-size:1rem; margin-bottom:5px;">📬 Where to send Inquiries (Private Email)</label>
+        <input name="inquiry_email" value="${esc(settings.inquiry_email||'')}" placeholder="Enter your Gmail here" style="border-color:#6b9e4c; background:#fff;" />
+        <small style="display:block; margin-top:5px; color:#5f6f59;">When a customer sends an inquiry, it will be sent to this email address.</small>
+      </div>
+
+      <div class="err-msg" id="formErr"></div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-ghost" id="cancelFormBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Settings</button>
+      </div>
+    </form>`;
+  $('#closeAdmin').onclick = closeAdmin;
+  $('#cancelFormBtn').onclick = renderDashboard;
+
+  $('#settingsForm').onsubmit = async e=>{
+    e.preventDefault();
+    const form = e.target;
+    const btn = form.querySelector('button[type=submit]');
+    const err = $('#formErr');
+    err.textContent = '';
+    
+    const data = {
+      about_text: form.about_text.value.trim(),
+      contact_phone: form.contact_phone.value.trim(),
+      contact_email: form.contact_email.value.trim(),
+      contact_location: form.contact_location.value.trim(),
+      contact_facebook: form.contact_facebook.value.trim(),
+      inquiry_email: form.inquiry_email.value.trim()
+    };
+
+    btn.disabled = true;
+    try{
+      await saveSettings(data);
+      toast('Site settings saved ✓');
+      await loadSettings(); // Reload public site
+      renderDashboard();
+    }catch(err2){
+      err.textContent = 'Error: ' + err2.message;
+    }finally{ btn.disabled = false; }
+  };
+}
+
+// Load everything on startup
+loadSettings().then(loadProducts).catch(err=>{
   console.error(err);
   toast('Could not load data: '+err.message);
 });
