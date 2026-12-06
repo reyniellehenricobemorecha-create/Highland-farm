@@ -11,7 +11,6 @@ export default async function handler(req, res) {
   try {
     const { name, email, message } = req.body;
 
-    // 1. Get the email from the database
     const { rows } = await pool.query('SELECT inquiry_email FROM site_settings WHERE id = 1');
     const ownerEmail = rows[0]?.inquiry_email;
 
@@ -19,18 +18,11 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'No inquiry email set in Admin Settings.' });
     }
 
-    // 2. Send the email
     await resend.emails.send({
       from: 'onboarding@resend.dev',
       to: [ownerEmail], 
       subject: `New Inquiry from ${name}`,
-      html: `
-        <h2>New Inquiry</h2>
-        <p><strong>Name:</strong> ${name}</p>
-        <p><strong>Customer Email:</strong> ${email}</p>
-        <p><strong>Message:</strong></p>
-        <p>${message}</p>
-      `,
+      html: `<p><strong>Name:</strong> ${name}</p><p><strong>Email:</strong> ${email}</p><p><strong>Message:</strong></p><p>${message}</p>`,
     });
 
     return res.status(200).json({ success: true });
