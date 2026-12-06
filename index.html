@@ -315,7 +315,10 @@
 <div class="toast" id="toast"></div>
 
 <script>
-const ADMIN_PASSWORD = "szutowicz2024";
+// SECURITY: Password is no longer saved here. 
+// It is stored temporarily in this variable only while the browser is open.
+let adminPassword = ""; 
+
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2400); }
@@ -340,7 +343,10 @@ async function saveProduct(p){
   const method = p.id ? 'PUT' : 'POST';
   const res = await fetch('/api/products', {
     method,
-    headers: {'Content-Type':'application/json'},
+    headers: {
+      'Content-Type': 'application/json',
+      'x-admin-password': adminPassword // <--- SECURE: Sends password to backend
+    },
     body: JSON.stringify(p)
   });
   if(!res.ok) throw new Error('Failed to save product');
@@ -348,7 +354,10 @@ async function saveProduct(p){
 }
 
 async function deleteProductById(id){
-  const res = await fetch('/api/products?id='+id, { method: 'DELETE' });
+  const res = await fetch('/api/products?id='+id, { 
+    method: 'DELETE',
+    headers: { 'x-admin-password': adminPassword } // <--- SECURE: Sends password to backend
+  });
   if(!res.ok) throw new Error('Failed to delete');
   await loadProducts();
 }
@@ -402,9 +411,6 @@ $('#searchInput').addEventListener('input', renderCatalog);
 $('#categoryFilter').addEventListener('change', renderCatalog);
 $('#statusFilter').addEventListener('change', renderCatalog);
 
-// ==========================================
-// NEW INQUIRY FORM LOGIC (SENDS EMAIL VIA API)
-// ==========================================
 $('#inquiryForm').addEventListener('submit', async e=>{
   e.preventDefault();
   const form = e.target;
@@ -432,7 +438,6 @@ $('#inquiryForm').addEventListener('submit', async e=>{
     btn.disabled = false;
   }
 });
-// ==========================================
 
 const overlay = $('#adminOverlay');
 const panel = $('#adminPanel');
@@ -453,11 +458,36 @@ function renderLogin(){
       <button type="submit" class="btn btn-primary" style="justify-content:center">Sign In</button>
     </form>`;
   $('#closeAdmin').onclick = closeAdmin;
-  $('#loginForm').onsubmit = e=>{
+  
+  $('#loginForm').onsubmit = async e=>{
     e.preventDefault();
-    if($('#loginPass').value === ADMIN_PASSWORD){
-      isAdmin = true; toast('Welcome, admin ✓'); renderDashboard();
-    }else{ $('#loginErr').textContent = 'Wrong password.'; }
+    const pass = $('#loginPass').value;
+    const btn = e.target.querySelector('button');
+    btn.disabled = true;
+    $('#loginErr').textContent = '';
+
+    try {
+      // SECURE: We test the password by making a fake POST request. 
+      // If the backend says "Unauthorized", we know the password is wrong.
+      const res = await fetch('/api/products', {
+        method: 'POST',
+        headers: { 'x-admin-password': pass, 'Content-Type': 'application/json' },
+        body: JSON.stringify({}) // Empty body just to test password
+      });
+      
+      if (res.status === 401) {
+        $('#loginErr').textContent = 'Wrong password.';
+      } else {
+        adminPassword = pass; // Save to memory for this session
+        isAdmin = true; 
+        toast('Welcome, admin ✓'); 
+        renderDashboard();
+      }
+    } catch (err) {
+      $('#loginErr').textContent = 'Connection error. Try again.';
+    } finally {
+      btn.disabled = false;
+    }
   };
 }
 
@@ -473,7 +503,7 @@ function renderDashboard(){
     </div>
     <div class="admin-products" id="adminProducts"></div>`;
   $('#closeAdmin').onclick = closeAdmin;
-  $('#logoutBtn').onclick = ()=>{ isAdmin=false; closeAdmin(); };
+  $('#logoutBtn').onclick = ()=>{ isAdmin=false; adminPassword=""; closeAdmin(); };
   $('#addProductBtn').onclick = ()=> renderProductForm(null);
   renderAdminProducts();
 }
