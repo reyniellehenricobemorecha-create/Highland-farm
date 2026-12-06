@@ -696,7 +696,7 @@ function renderSettingsForm(){
       <div class="full" style="background:#f0f5e9; padding:15px; border-radius:10px; margin-top:10px; border:1px solid #cbdbb8;">
         <label style="color:#245a2b; font-size:1rem; margin-bottom:5px;">📬 Where to send Inquiries (Private Email)</label>
         <input name="inquiry_email" value="${esc(settings.inquiry_email||'')}" placeholder="Enter your Gmail here" style="border-color:#6b9e4c; background:#fff;" />
-        <small style="display:block; margin-top:5px; color:#5f6f59;">When a customer sends an inquiry, it will be sent to this email address.</small>
+        <small style="display:block; margin-top:5px; color:#5f6f59;">When a customer sends an inquiry, it will be sent to this email address. (Note: Resend only allows sending to the email you signed up with).</small>
       </div>
 
       <div class="err-msg" id="formErr"></div>
